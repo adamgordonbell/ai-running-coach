@@ -14,3 +14,5 @@ config:
   ai-running-coach:athleteId: "17907995"
   aws:region: us-east-1
   aws:profile: adam-personal
+  ai-running-coach:pineconeApiKey:
+    secure: AAABADHZjdH25zd5Qodl9PkVYCxjGqsFo/nQyZhUqMN97X39qkD097YazcexOBEBHnPFgtWIJJIal5ydbx8wauy5e5ywjJiKzGtlyrLe/8bl1NMLoH8eRv5lAnMzz0p2Vda5RV8ZFKYASHY=

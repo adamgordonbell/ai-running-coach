@@ -1,6 +1,7 @@
 import json
 import pulumi
 import pulumi_aws as aws
+import pulumi_pinecone as pinecone
 
 config = pulumi.Config()
 openai_key = config.require_secret("openaiApiKey")
@@ -9,6 +10,7 @@ slack_channel = config.require_secret("slackChannelId")
 strava_client_id = config.require_secret("stravaClientId")
 strava_client_secret = config.require_secret("stravaClientSecret")
 strava_refresh_token = config.require_secret("stravaRefreshToken")
+pinecone_api_key = config.require_secret("pineconeApiKey")
 athlete_id = config.require("athleteId")
 
 # Storage
@@ -24,7 +26,25 @@ activities_table = aws.dynamodb.Table(
     ],
 )
 
-context_bucket = aws.s3.Bucket("context", force_destroy=True)
+# Long-term memory: Pinecone serverless index with integrated inference.
+# `embed` attaches a hosted embedding model, so the app upserts/queries raw
+# text and Pinecone does the embedding — no separate embedding pipeline.
+# This is the "Pulumi provisions the memory as code" beat: the index that
+# replaces the S3 context file is declared right here alongside the rest.
+pinecone_provider = pinecone.Provider("pinecone", api_key=pinecone_api_key)
+
+memory_index = pinecone.Index(
+    "memory",
+    name="ai-running-coach-memory",
+    spec=pinecone.IndexSpecArgs(
+        serverless=pinecone.IndexSpecServerlessArgs(cloud="aws", region="us-east-1"),
+    ),
+    embed=pinecone.IndexEmbedArgs(
+        model="llama-text-embed-v2",
+        field_map={"text": "text"},
+    ),
+    opts=pulumi.ResourceOptions(provider=pinecone_provider),
+)
 
 # IAM
 lambda_role = aws.iam.Role(
@@ -36,15 +56,15 @@ lambda_role = aws.iam.Role(
 )
 aws.iam.RolePolicyAttachment("lambda-logs", role=lambda_role.name,
     policy_arn="arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole")
-aws.iam.RolePolicy("lambda-data", role=lambda_role.id, policy=pulumi.Output.all(
-    activities_table.arn, context_bucket.arn
-).apply(lambda args: json.dumps({
-    "Version": "2012-10-17",
-    "Statement": [
-        {"Effect": "Allow", "Action": ["dynamodb:PutItem", "dynamodb:Query"], "Resource": args[0]},
-        {"Effect": "Allow", "Action": ["s3:GetObject", "s3:PutObject"], "Resource": f"{args[1]}/*"},
-    ],
-})))
+# Pinecone is reached over HTTPS with its own API key (in env), so the Lambda
+# role only needs DynamoDB now — the S3 grant is gone with the context bucket.
+aws.iam.RolePolicy("lambda-data", role=lambda_role.id, policy=activities_table.arn.apply(
+    lambda arn: json.dumps({
+        "Version": "2012-10-17",
+        "Statement": [
+            {"Effect": "Allow", "Action": ["dynamodb:PutItem", "dynamodb:Query"], "Resource": arn},
+        ],
+    })))
 
 # Lambda
 fn = aws.lambda_.Function(
@@ -57,14 +77,15 @@ fn = aws.lambda_.Function(
     timeout=900,
     memory_size=512,
     environment=aws.lambda_.FunctionEnvironmentArgs(variables=pulumi.Output.all(
-        context_bucket.bucket, slack_token, slack_channel,
+        memory_index.name, pinecone_api_key, openai_key, slack_token, slack_channel,
         strava_client_id, strava_client_secret, strava_refresh_token,
     ).apply(lambda v: {
-        "CONTEXT_BUCKET": v[0], "ACTIVITIES_TABLE": "ai-running-coach-activities",
-        "ATHLETE_ID": athlete_id, "OPENAI_API_KEY": openai_key,
-        "SLACK_BOT_TOKEN": v[1], "SLACK_CHANNEL_ID": v[2],
-        "STRAVA_CLIENT_ID": v[3], "STRAVA_CLIENT_SECRET": v[4],
-        "STRAVA_REFRESH_TOKEN": v[5],
+        "PINECONE_INDEX_NAME": v[0], "PINECONE_API_KEY": v[1],
+        "ACTIVITIES_TABLE": "ai-running-coach-activities",
+        "ATHLETE_ID": athlete_id, "OPENAI_API_KEY": v[2],
+        "SLACK_BOT_TOKEN": v[3], "SLACK_CHANNEL_ID": v[4],
+        "STRAVA_CLIENT_ID": v[5], "STRAVA_CLIENT_SECRET": v[6],
+        "STRAVA_REFRESH_TOKEN": v[7],
     })),
 )
 
@@ -98,4 +119,5 @@ aws.scheduler.Schedule(
 )
 
 pulumi.export("function_url", function_url.function_url)
-pulumi.export("context_bucket", context_bucket.bucket)
+pulumi.export("memory_index", memory_index.name)
+pulumi.export("memory_index_host", memory_index.host)

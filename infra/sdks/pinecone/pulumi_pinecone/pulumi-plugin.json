@@ -1,0 +1,10 @@
+{
+  "resource": true,
+  "name": "terraform-provider",
+  "version": "1.1.4",
+  "parameterization": {
+    "name": "pinecone",
+    "version": "3.0.0",
+    "value": "eyJyZW1vdGUiOnsidXJsIjoicmVnaXN0cnkub3BlbnRvZnUub3JnL3BpbmVjb25lLWlvL3BpbmVjb25lIiwidmVyc2lvbiI6IjMuMC4wIn19"
+  }
+}

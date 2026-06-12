@@ -1,3 +1,9 @@
 name: ai-running-coach
 runtime: python
 description: AI running coach — Lambda + EventBridge + DynamoDB + S3
+packages:
+  pinecone:
+    source: pulumi/pulumi/terraform-provider
+    version: 1.1.4
+    parameters:
+      - pinecone-io/pinecone
