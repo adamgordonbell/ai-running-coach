@@ -1,10 +1,9 @@
 import json
 import os
-import boto3
 from openai import OpenAI
 
-BUCKET = os.environ["CONTEXT_BUCKET"]
-CONTEXT_KEY = "athlete_context.md"
+from . import memory
+
 PROMPTS_DIR = os.path.join(os.path.dirname(__file__), "..", "prompts")
 
 SAVE_OBSERVATION_TOOL = {
@@ -23,34 +22,31 @@ SAVE_OBSERVATION_TOOL = {
 }
 
 
-def _load_system_prompt() -> str:
-    s3 = boto3.client("s3")
+def _load_system_prompt(situation: str) -> str:
     coach_voice = open(f"{PROMPTS_DIR}/coach_voice.md").read()
     training_plan = open(f"{PROMPTS_DIR}/training_plan.md").read()
-    athlete_context = s3.get_object(Bucket=BUCKET, Key=CONTEXT_KEY)["Body"].read().decode()
+
+    # Was: dump the entire athlete_context.md from S3 into every prompt.
+    # Now: retrieve only the notes relevant to today's situation from Pinecone.
+    notes = memory.recall(situation)
+    athlete_context = "\n".join(f"- {n}" for n in notes) or "(no relevant history yet)"
 
     return "\n\n---\n\n".join([
         f"# Coach Voice\n{coach_voice}",
         f"# Training Plan\n{training_plan}",
-        f"# Athlete Context\n{athlete_context}",
+        f"# Relevant Athlete History\n{athlete_context}",
     ])
 
 
 def _save_observation(text: str) -> None:
-    s3 = boto3.client("s3")
-    # Append to the live context file — this is the entire "memory without RAG" mechanism
-    existing = s3.get_object(Bucket=BUCKET, Key=CONTEXT_KEY)["Body"].read().decode()
-    s3.put_object(
-        Bucket=BUCKET,
-        Key=CONTEXT_KEY,
-        Body=(existing.rstrip() + f"\n- {text}\n").encode(),
-    )
+    # Was: read-modify-write the whole S3 file. Now: one upsert into Pinecone.
+    memory.remember(text)
 
 
 def chat(activity_context: str) -> str:
     client = OpenAI()
     messages = [
-        {"role": "system", "content": _load_system_prompt()},
+        {"role": "system", "content": _load_system_prompt(activity_context)},
         {"role": "user", "content": activity_context},
     ]
 
