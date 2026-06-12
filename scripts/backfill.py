@@ -5,9 +5,13 @@ Reads prompts/athlete_context.md (one observation per bullet, grouped under
 along as metadata so you can see where a recalled note came from.
 
 Point SOURCE at a different file to backfill your real running journal — any
-markdown with `- ` bullets works; each bullet becomes one record.
+markdown with `- ` bullets works; each bullet becomes one record. See
+prompts/running-history.example.md for the journal format; copy it to
+prompts/running-history.md (gitignored, like .env) and point BACKFILL_SOURCE
+at it:
 
     uv run --with pinecone python scripts/backfill.py
+    BACKFILL_SOURCE=prompts/running-history.md uv run --with pinecone python scripts/backfill.py
 """
 import os
 import sys

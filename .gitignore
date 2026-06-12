@@ -10,3 +10,10 @@ __pycache__/
 # Pulumi stack files are safe to commit if all secrets use `pulumi config set --secret`
 # (they'll appear as `secure: <encrypted>` in the yaml, not plaintext)
 .pulumi/
+
+# Personal data dumps — never commit
+scratch/
+
+# Real running journal stays local, like .env — commit only the example.
+prompts/running-history.md
+!prompts/running-history.example.md
