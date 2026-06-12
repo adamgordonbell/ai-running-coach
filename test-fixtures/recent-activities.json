@@ -1,0 +1,58 @@
+[
+  {
+    "days_ago": 4,
+    "name": "Afternoon Trail Run",
+    "type": "Run",
+    "distance_km": 7.0,
+    "duration_min": 59,
+    "avg_hr": 144
+  },
+  {
+    "days_ago": 5,
+    "name": "Lunch Trail Run",
+    "type": "Run",
+    "distance_km": 10.3,
+    "duration_min": 96,
+    "avg_hr": 150
+  },
+  {
+    "days_ago": 9,
+    "name": "Morning Trail Run",
+    "type": "Run",
+    "distance_km": 5.2,
+    "duration_min": 43,
+    "avg_hr": 144
+  },
+  {
+    "days_ago": 13,
+    "name": "Morning Trail Run",
+    "type": "Run",
+    "distance_km": 11.9,
+    "duration_min": 116,
+    "avg_hr": 149
+  },
+  {
+    "days_ago": 16,
+    "name": "Afternoon Run",
+    "type": "Run",
+    "distance_km": 7.3,
+    "duration_min": 62,
+    "avg_hr": 144
+  },
+  {
+    "days_ago": 17,
+    "name": "Afternoon Run",
+    "type": "Run",
+    "distance_km": 4.9,
+    "duration_min": 40,
+    "avg_hr": 148
+  },
+  {
+    "days_ago": 19,
+    "name": "Lunch Trail Run",
+    "type": "Run",
+    "distance_km": 12.9,
+    "duration_min": 117,
+    "avg_hr": 151
+  }
+]

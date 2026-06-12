@@ -1,13 +1,44 @@
+import json
 import os
 from datetime import datetime, timezone, timedelta
-import boto3
-from boto3.dynamodb.conditions import Key
 
-TABLE = os.environ["ACTIVITIES_TABLE"]
-ATHLETE_ID = os.environ["ATHLETE_ID"]
+TABLE = os.environ.get("ACTIVITIES_TABLE", "")
+ATHLETE_ID = os.environ.get("ATHLETE_ID", "local-athlete")
+
+_FIXTURE = os.path.join(os.path.dirname(__file__), "..", "test-fixtures", "recent-activities.json")
+
+
+def _fixture_activities() -> list[dict]:
+    """Local recent runs for CLI use — stored as `days_ago` offsets so they're
+    always 'recent' relative to today. Used when there's no DynamoDB table."""
+    now = datetime.now(timezone.utc)
+    out = []
+    for i, a in enumerate(json.load(open(_FIXTURE))):
+        start = now - timedelta(days=a["days_ago"])
+        out.append({
+            "athlete_id": ATHLETE_ID,
+            "start_date": start.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "activity_id": 900000 + i,
+            "name": a["name"],
+            "type": a["type"],
+            "distance_km": str(a.get("distance_km", "")),
+            "duration_min": a.get("duration_min", 0),
+            "avg_hr": str(a["avg_hr"]) if a.get("avg_hr") else None,
+        })
+    return out
+
+
+def get_recent_activities(weeks: int = 3) -> list[dict]:
+    """Public accessor for the weekly view formatter."""
+    return _get_recent_activities(weeks)
 
 
 def _get_recent_activities(weeks: int = 3) -> list[dict]:
+    # No table configured (local CLI) → use the fixture. Lambda sets ACTIVITIES_TABLE.
+    if not TABLE:
+        return _fixture_activities()
+    import boto3
+    from boto3.dynamodb.conditions import Key
     db = boto3.resource("dynamodb")
     table = db.Table(TABLE)
     cutoff = (datetime.now(timezone.utc) - timedelta(weeks=weeks)).strftime("%Y-%m-%dT%H:%M:%SZ")

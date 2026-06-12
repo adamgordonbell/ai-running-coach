@@ -1,0 +1,11 @@
+{
+  "id": 18828556905,
+  "name": "Lunch Trail Run",
+  "type": "Run",
+  "distance_km": 10.29,
+  "duration_min": 96,
+  "avg_hr": 149.9,
+  "elevation_m": 255,
+  "hr_zones": [1, 19, 58, 18],
+  "start_date": "2026-06-07T12:48:07Z"
+}
